@@ -1,0 +1,49 @@
+name: Run the Options navigation self-check
+on:
+  push:
+    branches:
+      - verify/18386-options-pr-ready-87b990e
+
+permissions:
+  contents: read
+
+jobs:
+  pr-ready:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_BUILD_JOBS: "2"
+      HORIZON_NO_AUDIO: "1"
+      HORIZON_NO_DISCORD: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 87b990eddfab86fa346840b87f6171df24665236
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Pin the repository base and install prerequisites
+        shell: bash
+        env:
+          HOSTED: "true"
+        run: |
+          test "$(git rev-parse HEAD)" = "87b990eddfab86fa346840b87f6171df24665236"
+          git remote add upstream https://github.com/horizon-rust/horizon.git
+          git fetch --no-tags --depth=1 upstream 5080804075e185b0b0a1f2694eb1ba5980d31c58
+          git update-ref refs/remotes/upstream/main 5080804075e185b0b0a1f2694eb1ba5980d31c58
+          tools/ci/install_rust.sh libasound2-dev libudev-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libfontconfig-dev libvulkan-dev mold
+          rustup toolchain install "$(cat tools/ci/rust-version)" --profile minimal --component rustfmt --component clippy
+      - name: Run standard self-check on the exact PR revision
+        shell: bash
+        run: |
+          export RUSTUP_TOOLCHAIN="$(cat tools/ci/rust-version)"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
+          test -z "$(git status --porcelain)"
+          df -h .
+          set +e
+          python3 tools/pr_ready.py --base upstream/main | tee "$RUNNER_TEMP/pr-ready.md"
+          result="${PIPESTATUS[0]}"
+          cat "$RUNNER_TEMP/pr-ready.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
