@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: 87b990eddfab86fa346840b87f6171df24665236
-          fetch-depth: 1
+          fetch-depth: 2
           persist-credentials: false
       - name: Pin the repository base and install prerequisites
         shell: bash
@@ -33,6 +33,7 @@ jobs:
           git remote add upstream https://github.com/horizon-rust/horizon.git
           git fetch --no-tags --depth=1 upstream 5080804075e185b0b0a1f2694eb1ba5980d31c58
           git update-ref refs/remotes/upstream/main 5080804075e185b0b0a1f2694eb1ba5980d31c58
+          test "$(git merge-base HEAD upstream/main)" = "5080804075e185b0b0a1f2694eb1ba5980d31c58"
           tools/ci/install_rust.sh libasound2-dev libudev-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libfontconfig-dev libvulkan-dev mold
           rustup toolchain install "$(cat tools/ci/rust-version)" --profile minimal --component rustfmt --component clippy
       - name: Run standard self-check on the exact PR revision
